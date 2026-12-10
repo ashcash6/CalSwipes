@@ -8,7 +8,8 @@ the same functions, so there is exactly one implementation of each tool.
 import functools
 import itertools
 import time
-from datetime import date as _date
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from config import Settings
 from observability.telemetry import record_tool_call, span
@@ -28,6 +29,8 @@ meals(id, location_id, service_date, period, source_name, start_time, end_time) 
 items(id, recipe_id, name, category, allergens, dietary_tags)   allergens like ',Milk,Egg,' (use LIKE '%,Milk,%')
 nutrition(item_id, status, serving_qty, serving_unit, serving_weight_g, calories_kcal, protein_g, carbs_g, fat_g)
 menu_entries(meal_id, item_id)       which items are served at which meal"""
+
+BERKELEY = ZoneInfo("America/Los_Angeles")
 
 _ctx = {"store": None, "embedder": None, "default_date": None}
 
@@ -54,11 +57,17 @@ def _embedder():
     return _ctx["embedder"]
 
 
+def berkeley_today(now: datetime | None = None) -> str:
+    """Today's date in Berkeley. Cloud Run runs in UTC, so date.today() would flip to
+    tomorrow at 4 PM (PST) / 5 PM (PDT) Pacific time."""
+    return (now or datetime.now(timezone.utc)).astimezone(BERKELEY).date().isoformat()
+
+
 def _default_date() -> str:
-    """Today, unless configured. Falls back to the latest date that has data."""
+    """Today in Berkeley, unless configured. Falls back to the latest date that has data."""
     if _ctx["default_date"]:
         return _ctx["default_date"]
-    today = _date.today().isoformat()
+    today = berkeley_today()
     if _store().scalar("SELECT COUNT(*) FROM meals WHERE service_date = ?", (today,)):
         return today
     return _store().scalar("SELECT MAX(service_date) FROM meals") or today

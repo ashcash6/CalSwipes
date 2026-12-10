@@ -56,3 +56,19 @@ def test_tools_have_docstrings_for_adk():
     for fn in tools.MENU_TOOLS + tools.POLICY_TOOLS + tools.NUTRITION_TOOLS:
         assert fn.__doc__ and "Args" in fn.__doc__ or fn is tools.run_menu_sql
         assert fn.__wrapped__  # functools.wraps keeps the real signature for schema generation
+
+
+def test_berkeley_today_uses_pacific_time_not_utc():
+    from datetime import datetime, timezone
+    # 10:16 PM PST on Dec 9 is already Dec 10 in UTC (what Cloud Run's clock says).
+    late_evening = datetime(2026, 12, 10, 6, 16, tzinfo=timezone.utc)
+    assert tools.berkeley_today(late_evening) == "2026-12-09"
+    # 4:59 PM PDT on Sep 14 is 23:59 UTC; 5:00 PM PDT is 00:00 UTC Sep 15.
+    assert tools.berkeley_today(datetime(2026, 9, 15, 0, 0, tzinfo=timezone.utc)) == "2026-09-14"
+    assert tools.berkeley_today(datetime(2026, 9, 15, 7, 0, tzinfo=timezone.utc)) == "2026-09-15"
+
+
+def test_default_date_is_berkeley_today_when_unconfigured(store, monkeypatch):
+    monkeypatch.setitem(tools._ctx, "default_date", None)
+    monkeypatch.setattr(tools, "berkeley_today", lambda now=None: "2026-09-14")
+    assert tools._default_date() == "2026-09-14"
