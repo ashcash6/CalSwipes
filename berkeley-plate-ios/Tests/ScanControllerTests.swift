@@ -30,6 +30,8 @@ final class ScanControllerTests: XCTestCase {
         let segmenter = SuspendedSegmenter()
         let controller = ScanController(request: ScanRequest(menu: try CaptureFixture.menu(), expected: []), segmenter: segmenter)
         controller.accept(try CaptureFixture.photo())
+        // accept() starts analysis right away; cancel back to review before tapping an outline.
+        controller.cancel()
         controller.tap(CGPoint(x: 0.5,y: 0.5))
         for _ in 0..<100 {
             if await segmenter.isPending() { break }
@@ -49,8 +51,7 @@ final class ScanControllerTests: XCTestCase {
     func testCancelRetakeAndCloseDiscardState() async throws {
         let controller = ScanController(request: ScanRequest(menu: try CaptureFixture.menu(), expected: []), pipeline: DelayedPipeline())
         controller.accept(try CaptureFixture.photo())
-        XCTAssertEqual(controller.phase, .review)
-        controller.analyze()
+        // accept() starts analysis right away.
         XCTAssertEqual(controller.phase, .processing)
         controller.cancel()
         XCTAssertEqual(controller.phase, .review)

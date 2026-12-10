@@ -149,6 +149,25 @@ struct MenuItem: Codable, Identifiable {
     let dietaryTags: [String]
 }
 
+extension MenuItem {
+    // Older cached menus and fixtures have no allergens/dietary_tags; treat missing as empty.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(String.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            categories: try c.decode([String].self, forKey: .categories),
+            serving: try c.decode(Serving.self, forKey: .serving),
+            macros: try c.decodeIfPresent(Macros.self, forKey: .macros),
+            nutritionStatus: try c.decode(String.self, forKey: .nutritionStatus),
+            referenceImageUrl: try c.decodeIfPresent(String.self, forKey: .referenceImageUrl),
+            warnings: try c.decode([String].self, forKey: .warnings),
+            allergens: try c.decodeIfPresent([String].self, forKey: .allergens) ?? [],
+            dietaryTags: try c.decodeIfPresent([String].self, forKey: .dietaryTags) ?? []
+        )
+    }
+}
+
 struct MenuEnvelope: Codable {
     let schemaVersion: Int
     let hall: Hall

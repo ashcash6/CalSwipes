@@ -467,7 +467,8 @@ final class RecommenderTests: XCTestCase {
             PlanSlotInput(hall: "crossroads", mealPeriod: "breakfast"),
             PlanSlotInput(hall: "crossroads", mealPeriod: "lunch"),
         ]
-        await store.createPlan(date: "2099-01-01", goal: goal, slots: inputs, logs: [])
+        await store.createPlan(date: "2099-01-01", goal: goal, slots: inputs, logs: [],
+                               recurringFoods: [], snackOverrides: [])
         guard let plan = store.plan else {
             return XCTFail("Plan should have been created")
         }

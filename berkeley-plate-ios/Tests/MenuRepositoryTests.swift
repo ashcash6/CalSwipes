@@ -43,22 +43,21 @@ final class MenuRepositoryTests: XCTestCase {
         let online = try await repository.load(key, at: fixture.fetchedAt)
         XCTAssertFalse(online.isOffline)
         XCTAssertTrue(online.cacheSaved)
-        StubProtocol.handler = { request in
-            XCTAssertEqual(request.value(forHTTPHeaderField: "If-None-Match"), "\"revision\"")
-            return (304, Data(), [:])
+        // Cache-first: a fresh cached menu is returned without touching the network.
+        StubProtocol.handler = { _ in
+            XCTFail("Fresh cache must not hit the network")
+            return (500, Data(), [:])
         }
-        let revalidated = try await repository.load(key, at: fixture.fetchedAt)
-        XCTAssertFalse(revalidated.isOffline)
-        StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
-        let offline = try await repository.load(key, at: fixture.fetchedAt)
-        XCTAssertTrue(offline.isOffline)
+        let cachedHit = try await repository.load(key, at: fixture.fetchedAt)
+        XCTAssertFalse(cachedHit.isOffline)
         do {
+            StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
             _ = try await repository.load(key, at: fixture.expiresAt)
             XCTFail("Expired cache must not be used")
         } catch APIError.expiredMenu { }
         StubProtocol.handler = { _ in (503, Data("{\"error\":{\"message\":\"Menu stale\"}}".utf8), [:]) }
         do {
-            _ = try await repository.load(key, at: fixture.fetchedAt)
+            _ = try await repository.load(key, at: fixture.expiresAt)
             XCTFail("Explicit source staleness must not use cached success")
         } catch APIError.server(let code, _) { XCTAssertEqual(code, 503) }
     }
