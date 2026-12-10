@@ -70,9 +70,11 @@ enum BerkeleyClock {
         c.timeZone = TimeZone(identifier: "America/Los_Angeles")!
         return c
     }()
+    /// From 11 PM Pacific on, the app shows the next day's menus.
+    static let nextDayHour = 23
     static func serviceDate(_ instant: Date = Date()) -> String {
         let hour = calendar.component(.hour, from: instant)
-        let date = hour >= 22
+        let date = hour >= nextDayHour
             ? calendar.date(byAdding: .day, value: 1, to: instant)!
             : instant
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
@@ -80,7 +82,7 @@ enum BerkeleyClock {
     }
     static func suggestedMeal(_ instant: Date = Date()) -> Meal {
         let hour = calendar.component(.hour, from: instant)
-        if hour >= 22 { return .breakfast }  // showing next day after 10 PM
+        if hour >= nextDayHour { return .breakfast }  // showing next day after 11 PM
         let minute = calendar.component(.minute, from: instant)
         if hour >= 7 && hour < 11 { return .breakfast }
         if hour >= 11 && (hour < 16 || (hour == 16 && minute < 30)) { return .lunch }

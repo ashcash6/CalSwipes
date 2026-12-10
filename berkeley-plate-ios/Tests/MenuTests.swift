@@ -26,6 +26,17 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(BerkeleyClock.suggestedMeal(instant), .dinner)
     }
 
+    func testNextDayMenuStartsAt11PMPacific() throws {
+        let f = ISO8601DateFormatter()
+        // 10:30 PM PST Dec 9 (06:30 UTC Dec 10): still today's menu.
+        let beforeCutoff = try XCTUnwrap(f.date(from: "2026-12-10T06:30:00Z"))
+        XCTAssertEqual(BerkeleyClock.serviceDate(beforeCutoff), "2026-12-09")
+        // 11:15 PM PST Dec 9 (07:15 UTC Dec 10): tomorrow's menu, starting with breakfast.
+        let afterCutoff = try XCTUnwrap(f.date(from: "2026-12-10T07:15:00Z"))
+        XCTAssertEqual(BerkeleyClock.serviceDate(afterCutoff), "2026-12-10")
+        XCTAssertEqual(BerkeleyClock.suggestedMeal(afterCutoff), .breakfast)
+    }
+
     func testCacheRoundTripAndKeyIsolation() throws {
         let menu = try JSONCoding.decoder().decode(MenuEnvelope.self, from: fixture())
         let cached = CachedMenu(menu: menu, etag: "\"test\"")
