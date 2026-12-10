@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth import make_auth_dependency
 from app.db import LoggedMeal, RecurringItem
 from app import planning
+from app.importer import today
 
 
 def _now() -> datetime:
@@ -30,7 +31,7 @@ class RecurringItemBody(BaseModel):
 class LogRecurringRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     meal_type: str = Field(pattern=r"^(meal|snack)$")
-    service_date: date | None = None  # defaults to today (UTC) when omitted
+    service_date: date | None = None  # defaults to today in Berkeley when omitted
 
 
 def _item_dict(item: RecurringItem) -> dict:
@@ -119,11 +120,11 @@ def router(settings, engine):
         Log a recurring item as a food entry.
         meal_type="meal" fills the next pending plan slot (if a plan exists for that date).
         meal_type="snack" only affects the macro budget.
-        service_date defaults to today (UTC) when omitted.
+        service_date defaults to today in Berkeley (America/Los_Angeles) when omitted.
         """
         _, user = identity
         instant = _now()
-        service_date = body.service_date or instant.date()
+        service_date = body.service_date or today()
         entry_id = str(uuid4())
 
         with Session(engine) as db, db.begin():
