@@ -7,6 +7,10 @@ options:
     mlpackage:
       file: true
       buildPhase: sources
+packages:
+  PostHog:
+    url: https://github.com/PostHog/posthog-ios
+    from: 3.0.0
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -44,6 +48,20 @@ targets:
       path: Config/CalSwipes.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+    dependencies:
+      - package: PostHog
+      - target: CalSwipesWidget
+  CalSwipesWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - CalSwipesWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widget
+        INFOPLIST_FILE: CalSwipesWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
   CalSwipesTests:
     type: bundle.unit-test
     platform: iOS

@@ -1,6 +1,7 @@
 import ARKit
 import AVFoundation
 import BackgroundTasks
+import StoreKit
 import SwiftUI
 import os
 
@@ -17,6 +18,8 @@ struct CalSwipesApp: App {
         // Make all scroll views pass touches to buttons immediately instead of waiting
         // ~300ms to decide if the gesture will become a scroll.
         UIScrollView.appearance().delaysContentTouches = false
+        Analytics.configure()
+        DailyNotification.shared.install()
     }
 
     @State private var store = AppStore()
@@ -68,7 +71,10 @@ struct CalSwipesApp: App {
             .onChange(of: scenePhase) { _, phase in
                 appLifecycleLog.info("scenePhase → \(String(describing: phase)) at \(Date().timeIntervalSinceReferenceDate, format: .fixed(precision: 3))")
                 if phase == .active, support.canOpenShell, daily.hasCompletedOnboarding {
-                    Task { await store.foreground() }
+                    Task {
+                        await store.foreground()
+                        await DailyNotification.shared.refresh(hall: store.selectedHall)
+                    }
                 }
             }
             // Trigger the first foreground() call the moment onboarding finishes.
@@ -83,6 +89,8 @@ struct CalSwipesApp: App {
             await prefetchTodayMenus()
             // Mark today's cache as ready so the launch gate is skipped when the user opens the app.
             UserDefaults.standard.set(BerkeleyClock.serviceDate(), forKey: preloadDateKey)
+            // Today's menus are now cached → plan today's 11 AM pick (no-op if the user hasn't opted in).
+            await DailyNotification.shared.refresh()
             scheduleMenuPrefetch()
             prefetchLog.info("Background menu prefetch complete")
         }
@@ -140,6 +148,23 @@ struct MainTabView: View {
     let simulator: Bool
     @State private var selectedTab = 0
     @AppStorage("appearancePref") private var appearancePref = "system"
+    @AppStorage("reviewPrompt.lastVersion") private var reviewPromptVersion = ""
+    @Environment(\.requestReview) private var requestReview
+
+    private static let tabNames = ["today", "menu", "plan", "profile"]
+
+    /// Ask for an App Store rating once per app version, right after a good moment
+    /// (hitting a 3-day logging streak). iOS itself caps this at 3 prompts a year.
+    private func maybeAskForReview(streak: Int) {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        guard streak >= 3, reviewPromptVersion != version else { return }
+        reviewPromptVersion = version
+        Analytics.track("review_prompt_shown", ["streak": streak])
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))   // let the streak badge appear first
+            requestReview()
+        }
+    }
 
     private var preferredColorScheme: ColorScheme? {
         switch appearancePref {
@@ -169,6 +194,12 @@ struct MainTabView: View {
         .preferredColorScheme(preferredColorScheme)
         .toolbarBackground(.regularMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .onChange(of: selectedTab) { _, tab in
+            Analytics.track("tab_viewed", ["tab": Self.tabNames.indices.contains(tab) ? Self.tabNames[tab] : "\(tab)"])
+        }
+        .onChange(of: daily.currentStreak) { _, streak in
+            maybeAskForReview(streak: streak)
+        }
     }
 }
 

@@ -89,6 +89,7 @@ final class DailyStore {
         updateTodayCache()
         saveLogs()
         updateStreak()
+        Analytics.track("meal_logged", ["source": "photo_scan", "hall": menu.hall.rawValue, "meal": menu.meal.rawValue])
     }
 
     func logManualMeal(name: String, macros: Macros) {
@@ -101,6 +102,7 @@ final class DailyStore {
         updateTodayCache()
         saveLogs()
         updateStreak()
+        Analytics.track("meal_logged", ["source": "label_or_manual"])
     }
 
     func logDiningItem(name: String, macros: Macros, hallTitle: String, mealTitle: String) {
@@ -113,6 +115,7 @@ final class DailyStore {
         updateTodayCache()
         saveLogs()
         updateStreak()
+        Analytics.track("meal_logged", ["source": "menu_item", "hall": hallTitle, "meal": mealTitle])
     }
 
     func logCombo(_ combo: MealCombo, hallTitle: String, mealTitle: String) {
@@ -129,6 +132,7 @@ final class DailyStore {
         updateTodayCache()
         saveLogs()
         updateStreak()
+        Analytics.track("meal_logged", ["source": "suggested_combo", "hall": hallTitle, "meal": mealTitle])
     }
 
     func deleteLog(id: UUID) {
@@ -176,6 +180,7 @@ final class DailyStore {
 
     func saveGoal(_ goal: UserGoal) {
         let prevCalories = self.goal?.targetCalories
+        if !hasCompletedOnboarding { Analytics.track("onboarding_completed", ["goal": goal.goalType.rawValue]) }
         self.goal = goal
         hasCompletedOnboarding = true
         UserDefaults.standard.set(true, forKey: onboardingKey)
@@ -195,6 +200,7 @@ final class DailyStore {
     func skipOnboarding() {
         hasCompletedOnboarding = true
         UserDefaults.standard.set(true, forKey: onboardingKey)
+        Analytics.track("onboarding_skipped")
     }
 
     func logsForDate(_ date: String) -> [LoggedMeal] {

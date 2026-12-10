@@ -244,6 +244,7 @@ final class AppStore {
             menu = result.menu
             isOffline = result.isOffline
             cacheSaved = result.cacheSaved
+            Analytics.track("menu_loaded", ["hall": requestedKey.hall.rawValue, "meal": requestedKey.meal.rawValue])
         } catch {
             guard !Task.isCancelled, key == requestedKey, loadGeneration == generation else { return }
             menuError = error.localizedDescription

@@ -19,6 +19,7 @@ struct DashboardScreen: View {
                     dateHeader
                     WeeklyBar(daily: daily)
                     progressSection
+                    DailyPickPromptCard(store: store)
                     makeMealSection
                     scanSection
                     if !daily.todayLogs.isEmpty { mealsSection }

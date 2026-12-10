@@ -172,6 +172,10 @@ struct ProfileScreen: View {
                 ProfileRow(icon: "info.circle.fill", label: "About CalPlate") {
                     showAbout = true
                 }
+                Divider().padding(.leading, 52)
+                DailyPickToggleRow(store: store)
+                Divider().padding(.leading, 52)
+                InviteFriendRow()
             }
             .background(CP.surface, in: RoundedRectangle(cornerRadius: CP.r16))
             .shadow(color: .black.opacity(CP.shadowOpacity), radius: CP.shadowRadius, x: 0, y: CP.shadowY)
@@ -226,5 +230,94 @@ private struct ProfileRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CPPressStyle())
+    }
+}
+
+// MARK: - Daily pick notification toggle
+
+private struct DailyPickToggleRow: View {
+    var store: AppStore
+    @State private var isOn = DailyNotification.shared.isEnabled
+    @State private var showSettingsHint = false
+
+    var body: some View {
+        HStack(spacing: CP.sp12) {
+            Image(systemName: "bell.fill")
+                .font(.body)
+                .foregroundStyle(CP.navy)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Daily best pick")
+                    .font(.body)
+                Text("One notification at 11 AM, only when halls are open")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Toggle("Daily best pick", isOn: Binding(
+                get: { isOn },
+                set: { newValue in
+                    if newValue {
+                        Task {
+                            let granted = await DailyNotification.shared.enable(hall: store.selectedHall)
+                            isOn = granted
+                            showSettingsHint = !granted
+                        }
+                    } else {
+                        DailyNotification.shared.disable()
+                        isOn = false
+                    }
+                }
+            ))
+            .labelsHidden()
+            .tint(CP.navy)
+        }
+        .padding(.horizontal, CP.sp16)
+        .padding(.vertical, CP.sp14)
+        .onAppear { isOn = DailyNotification.shared.isEnabled }
+        .alert("Notifications are off", isPresented: $showSettingsHint) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Allow notifications for CalSwipes in Settings to get the daily pick.")
+        }
+    }
+}
+
+// MARK: - Invite a friend
+
+private struct InviteFriendRow: View {
+    static let appStoreURL = URL(string: "https://apps.apple.com/app/id6815878177")!
+
+    var body: some View {
+        ShareLink(
+            item: Self.appStoreURL,
+            message: Text("I use CalSwipes to see what's at the Berkeley dining halls and track macros. It's free:")
+        ) {
+            HStack(spacing: CP.sp12) {
+                Image(systemName: "person.2.fill")
+                    .font(.body)
+                    .foregroundStyle(CP.navy)
+                    .frame(width: 28)
+                Text("Invite a friend")
+                    .font(.body)
+                    .foregroundStyle(CP.text)
+                Spacer()
+                Image(systemName: "square.and.arrow.up")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, CP.sp16)
+            .padding(.vertical, CP.sp14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CPPressStyle())
+        .simultaneousGesture(TapGesture().onEnded {
+            Analytics.track("invite_share_opened")
+        })
     }
 }
